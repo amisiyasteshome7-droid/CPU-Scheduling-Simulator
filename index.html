@@ -1,0 +1,204 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>CPU Scheduling Simulator</title>
+    <link rel="stylesheet" href="styles.css">
+</head>
+<body>
+
+<div class="app-container">
+    <!-- Navbar Header -->
+    <header class="navbar">
+        <div class="brand">
+            <svg class="brand-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+                <path d="M12 2L2 7l10 5 10-5-10-5z"></path>
+                <path d="M2 12l10 5 10-5"></path>
+                <path d="M2 17l10 5 10-5"></path>
+            </svg>
+            <span>CPU SCHEDULING SIMULATOR</span>
+        </div>
+        <div class="header-controls">
+            <select id="algoSelect" class="header-select">
+                <option value="FCFS">First-Come, First-Served (FCFS)</option>
+                <option value="SJF">Shortest Job First (SJF)</option>
+                <option value="PRIORITY">Priority Scheduling</option>
+                <option value="RR">Round Robin (RR)</option>
+            </select>
+            <button id="playBtn" class="btn btn-primary">RUN SIMULATION</button>
+            <button id="resetBtn" class="btn btn-outline-danger">RESET</button>
+        </div>
+    </header>
+
+    <!-- Main Grid Content -->
+    <main class="dashboard-grid">
+        
+        <!-- Sidebar Controls -->
+        <aside class="sidebar">
+            <!-- Algorithm Configuration Panel -->
+            <div class="panel">
+                <div class="panel-header">ALGORITHM SETTINGS</div>
+                <div class="panel-body">
+                    <div class="input-field">
+                        <label class="input-label">Preemption Mode</label>
+                        <select id="preemptionSelect" class="select-field">
+                            <option value="non-preemptive">Non-Preemptive</option>
+                            <option value="preemptive">Preemptive</option>
+                        </select>
+                    </div>
+                    <div class="input-field" id="quantumGroup" style="display: none;">
+                        <label class="input-label">Time Quantum (for Round Robin)</label>
+                        <input type="number" id="timeQuantum" min="1" value="2">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Add Process Card -->
+            <div class="panel">
+                <div class="panel-header">ADD PROCESS</div>
+                <div class="panel-body">
+                    <div class="input-field">
+                        <input type="text" id="processIdInput" placeholder="Process Name (e.g. P1)" readonly>
+                    </div>
+                    <div class="input-field">
+                        <input type="number" id="arrivalTime" placeholder="Arrival Time" min="0" value="0">
+                    </div>
+                    <div class="input-field">
+                        <input type="number" id="burstTime" placeholder="Burst Time" min="1" value="4">
+                    </div>
+                    <div class="input-field" id="priorityGroup" style="display: none;">
+                        <label class="input-label">Priority (Lower number = Higher priority)</label>
+                        <input type="number" id="priorityInput" placeholder="Priority" min="1" value="1">
+                    </div>
+                    <button id="addBtn" class="btn btn-block btn-accent">+</button>
+                </div>
+            </div>
+
+            <!-- Execution Controls & Presets Panel -->
+            <div class="panel">
+                <div class="panel-header">CONTROLS & PRESETS</div>
+                <div class="panel-body">
+                    <div class="control-row">
+                        <button id="pauseBtn" class="btn btn-secondary" disabled>PAUSE</button>
+                        <button id="stepBtn" class="btn btn-secondary">STEP</button>
+                    </div>
+                    <div class="input-field">
+                        <label for="speedSelect" class="input-label">Simulation Speed</label>
+                        <select id="speedSelect" class="select-field">
+                            <option value="1500">0.5x</option>
+                            <option value="1000" selected>1.0x Speed</option>
+                            <option value="500">2.0x Speed</option>
+                            <option value="250">4.0x Speed</option>
+                        </select>
+                    </div>
+                    <div class="preset-buttons">
+                        <button class="btn btn-sm btn-outline" onclick="loadPreset('convoy')">Convoy Effect</button>
+                        <button class="btn btn-sm btn-outline" onclick="loadPreset('idle')">CPU Idle Time</button>
+                        <button id="randomBtn" class="btn btn-sm btn-outline">+ Random</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Event Log Panel -->
+            <div class="panel">
+                <div class="panel-header">EVENT LOG</div>
+                <div class="panel-body">
+                    <div id="eventLog" class="event-log-box">
+                        <div class="log-entry">Simulator initialized.</div>
+                    </div>
+                </div>
+            </div>
+        </aside>
+
+        <!-- Main Workspace -->
+        <section class="workspace">
+            
+            <!-- Gantt Visualizer Section -->
+            <div class="panel gantt-panel">
+                <div class="panel-header flex-between">
+                    <span id="ganttTitle">GANTT CHART VISUALIZER (FCFS)</span>
+                    <span id="cpuStatus" class="status-badge">CPU: IDLE</span>
+                </div>
+                <div class="panel-body">
+                    <div class="clock-banner">Current Time Unit: <span id="clockDisplay">0</span></div>
+                    <div id="ganttChart" class="gantt-container"></div>
+                </div>
+            </div>
+
+            <!-- Dynamic Metrics Circular Widgets -->
+            <div class="metrics-row">
+                <!-- Average Wait Widget -->
+                <div class="panel metric-widget">
+                    <div class="radial-chart cyan">
+                        <svg viewBox="0 0 36 36" class="circular-chart">
+                            <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                            <path id="avgWaitRing" class="circle cyan-stroke" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                        </svg>
+                    </div>
+                    <div class="metric-info">
+                        <div class="metric-label">Avg Wait</div>
+                        <div class="metric-number" id="avgWT">0.0</div>
+                    </div>
+                </div>
+
+                <!-- Average Turnaround Widget -->
+                <div class="panel metric-widget">
+                    <div class="radial-chart pink">
+                        <svg viewBox="0 0 36 36" class="circular-chart">
+                            <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                            <path id="avgTatRing" class="circle pink-stroke" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                        </svg>
+                    </div>
+                    <div class="metric-info">
+                        <div class="metric-label">Avg Turnaround</div>
+                        <div class="metric-number" id="avgTAT">0.0</div>
+                    </div>
+                </div>
+
+                <!-- CPU Efficiency Widget -->
+                <div class="panel metric-widget">
+                    <div class="radial-chart blue">
+                        <svg viewBox="0 0 36 36" class="circular-chart">
+                            <path class="circle-bg" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                            <path id="cpuUtilRing" class="circle blue-stroke" stroke-dasharray="0, 100" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                        </svg>
+                    </div>
+                    <div class="metric-info">
+                        <div class="metric-label">CPU Efficiency</div>
+                        <div class="metric-number" id="cpuUtil">0%</div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Process Table -->
+            <div class="panel">
+                <div class="panel-header">PROCESS QUEUE & RESULTS</div>
+                <div class="table-container">
+                    <table id="resultTable">
+                        <thead>
+                            <tr>
+                                <th>Process ID</th>
+                                <th>Arrival Time</th>
+                                <th>Burst Time</th>
+                                <th class="priority-col" style="display: none;">Priority</th>
+                                <th>Completion Time</th>
+                                <th>Turnaround Time</th>
+                                <th>Waiting Time</th>
+                                <th>Action</th>
+                            </tr>
+                        </thead>
+                        <tbody>
+                            <!-- Dynamic Rows -->
+                        </tbody>
+                    </table>
+                </div>
+            </div>
+
+        </section>
+    </main>
+</div>
+
+<script src="script.js"></script>
+</body>
+</html>
